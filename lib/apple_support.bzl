@@ -341,6 +341,19 @@ def _run(
         **kwargs: See `ctx.actions.run` for the rest of the available arguments.
     """
     if xcode_path_resolve_level == _XCODE_PATH_RESOLVE_LEVEL.none:
+        # For cross-compilation support: if the executable is a string path to
+        # xcrun, use run_shell so that $DEVELOPER_DIR is expanded by the shell
+        # to resolve the toolchain's xcrun binary.
+        executable = kwargs.get("executable")
+        if types.is_string(executable) and (executable == "/usr/bin/xcrun" or executable == "xcrun"):
+            shell_kwargs = {k: v for k, v in kwargs.items() if k != "executable"}
+            shell_kwargs["command"] = 'exec "$DEVELOPER_DIR/Toolchains/XcodeDefault.xctoolchain/usr/bin/xcrun" "$@"'
+            actions.run_shell(**_kwargs_for_apple_platform(
+                xcode_config = xcode_config,
+                apple_fragment = apple_fragment,
+                **shell_kwargs
+            ))
+            return
         actions.run(**_kwargs_for_apple_platform(
             xcode_config = xcode_config,
             apple_fragment = apple_fragment,
